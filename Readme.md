@@ -92,7 +92,16 @@ $dispatcher->dispatch($event, \CreditAccount\CreditAccount::CREDIT_ACCOUNT_ADD_A
 
 ## Updating from 3.x
 
-Activate the new version: the update runs by itself.
+Install the new version, let Thelia run the update of the module, then rebuild the cache and the Propel models: 4.0 adds tables, and the models generated for 3.x stay in `var/propel/<env>` until it is removed (any call to the new tables fails with a missing `CreditMovementTableMap` class until then).
+
+```bash
+composer update thelia/creditaccount-module
+php Thelia module:refresh
+rm -rf var/cache/prod var/propel/prod
+php Thelia cache:warmup --env=prod
+```
+
+`module:refresh` runs the update:
 
 - the history of 3.x is copied into the journal, once; when the balance a 3.x account showed differs from the sum of its history, a carry movement closes the gap, so each customer keeps the amount they saw;
 - the expiry date of a 3.x account is moved onto its credits;
@@ -144,4 +153,4 @@ Un mouvement manuel (back-office ou API) demande le droit dédié `module.credit
 
 ## Mise à jour depuis la 3.x
 
-L'activation de la nouvelle version lance la migration automatique : l'historique 3.x est copié dans le journal, un mouvement de report comble l'écart éventuel avec le solde affiché, la date d'expiration passe sur les crédits, la grille du module Loyalty est reprise dans la grille de fidélité (si elle est vide ; son mode « tranche unique » devient un pourcentage, crédit ÷ tranche arrondi à deux décimales, si aucun mode n'était choisi ; **désactivez ensuite le module Loyalty** : tant qu'il est actif, il crédite lui-même et le gain de ce module reste suspendu, pour éviter le double gain), et les tables 3.x sont conservées. L'ancien événement `creditAccount.addAccount` reste accepté. Les boucles Smarty, les routes `/creditAccount/use` et `/creditAccount/cancel` et le back-office Smarty ont disparu.
+Après `composer update thelia/creditaccount-module`, `php Thelia module:refresh` lance la migration ; supprimez ensuite `var/cache/<env>` et `var/propel/<env>` puis lancez `php Thelia cache:warmup --env=<env>`, sans quoi les modèles Propel de la 3.x restent en place et les nouvelles tables sont introuvables. La migration : l'historique 3.x est copié dans le journal, un mouvement de report comble l'écart éventuel avec le solde affiché, la date d'expiration passe sur les crédits, la grille du module Loyalty est reprise dans la grille de fidélité (si elle est vide ; son mode « tranche unique » devient un pourcentage, crédit ÷ tranche arrondi à deux décimales, si aucun mode n'était choisi ; **désactivez ensuite le module Loyalty** : tant qu'il est actif, il crédite lui-même et le gain de ce module reste suspendu, pour éviter le double gain), et les tables 3.x sont conservées. L'ancien événement `creditAccount.addAccount` reste accepté. Les boucles Smarty, les routes `/creditAccount/use` et `/creditAccount/cancel` et le back-office Smarty ont disparu.
