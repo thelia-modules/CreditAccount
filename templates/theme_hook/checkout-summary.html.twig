@@ -1,10 +1,12 @@
 {# Under the total of the checkout summary (hook checkout.summary.bottom): the part the credit account pays and what
-   is left to pay with the means chosen next. The lines of the summary, drawn and formatted the way the theme draws its own. #}
-<div class="Summary-line" data-testid="checkout-summary-credit">
+   is left to pay with the means chosen next. The hook sits in the footer of the summary, so the lines are drawn like its
+   total (`Summary-total`, black on the footer colour): a list line (`Summary-line`) greys its amount for a white background
+   and falls under the contrast ratio on the footer. #}
+<div class="Summary-total font-normal" data-testid="checkout-summary-credit">
     <div>{{ texts.credit }}</div>
     <div><span dir="ltr">&minus;&#8288;{{ credit }}</span></div>
 </div>
-<div class="Summary-line Summary-total" data-testid="checkout-summary-left">
+<div class="Summary-total" data-testid="checkout-summary-left">
     <div>{{ texts.left }}</div>
     <div><span dir="ltr">{{ left }}</span></div>
 </div>
