@@ -172,9 +172,18 @@ final class AccountBlockTest extends WebIntegrationTestCase
         return $this->getService(\Thelia\Core\Template\Helper\FormatService::class)->money($amount, Currency::getDefaultCurrency()->getId());
     }
 
-    /**
-     * @param array<string, mixed> $query
-     */
+    public function testTheAccountMenuLeadsToTheCreditBlock(): void
+    {
+        $page = $this->open($this->customer());
+        $expected = $this->getService(RouterInterface::class)->generate('account_index').'#credit-account';
+        $label = $this->getService(TranslatorInterface::class)->trans('My credit account', [], CreditAccount::DOMAIN);
+
+        $links = $page->filter('a[href="'.$expected.'"]');
+
+        self::assertGreaterThan(0, $links->count(), 'The account menu has no entry for the credit account.');
+        self::assertSame($label, trim($links->first()->text()));
+    }
+
     private function open(Customer $customer, array $query = []): Crawler
     {
         $this->injector->setCustomer($customer);

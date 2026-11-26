@@ -146,8 +146,15 @@ class CreditAccount extends AbstractPaymentModule implements InstantPaymentModul
 
     public static function configureServices(ServicesConfigurator $servicesConfigurator): void
     {
+        $excluded = [__DIR__.'/CreditAccount.php', __DIR__.'/I18n/*', __DIR__.'/Tests/*', __DIR__.'/Model/*', __DIR__.'/Migration/*', __DIR__.'/DependencyInjection/*'];
+
+        // The account menu entry needs Flexy 1.4 or later; with another theme or an older Flexy it is left out.
+        if (!interface_exists(\FlexyBundle\AccountMenu\AccountMenuItemProviderInterface::class)) {
+            $excluded[] = __DIR__.'/Front/AccountMenu/*';
+        }
+
         $servicesConfigurator->load(self::getModuleCode().'\\', __DIR__)
-            ->exclude([__DIR__.'/CreditAccount.php', __DIR__.'/I18n/*', __DIR__.'/Tests/*', __DIR__.'/Model/*', __DIR__.'/Migration/*', __DIR__.'/DependencyInjection/*'])
+            ->exclude($excluded)
             ->autowire(true)
             ->autoconfigure(true);
     }
