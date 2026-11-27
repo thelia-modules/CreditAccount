@@ -16,9 +16,11 @@ namespace CreditAccount\Loyalty;
 
 use CreditAccount\CreditAccount;
 use CreditAccount\Ledger\CreditAmount;
+use CreditAccount\Ledger\CreditCurrency;
 use CreditAccount\Model\CreditLoyaltyExcludedCategoryQuery;
 use CreditAccount\Model\CreditLoyaltyExcludedProductQuery;
 use Thelia\Domain\Payment\Enum\OrderPaymentPartState;
+use Thelia\Log\Tlog;
 use Thelia\Model\CategoryQuery;
 use Thelia\Model\Order;
 use Thelia\Model\OrderPaymentPartQuery;
@@ -35,6 +37,13 @@ use Thelia\Model\ProductQuery;
  */
 final readonly class EligibleAmount
 {
+    public function __construct(private CreditCurrency $currency = new CreditCurrency())
+    {
+    }
+
+    /**
+     * In the default currency, the one of the credit and of the grid, whatever currency the order was placed in.
+     */
     public function of(Order $order): CreditAmount
     {
         $excludedProducts = array_map('intval', CreditLoyaltyExcludedProductQuery::create()->select(['ProductId'])->find()->getData());
@@ -58,7 +67,13 @@ final readonly class EligibleAmount
 
         $discount = min(max(0.0, (float) $order->getDiscount()) + $this->creditSpentOn($order), $goods);
 
-        return CreditAmount::ofFloat($eligible * (1 - $discount / $goods));
+        try {
+            return CreditAmount::ofFloat($this->currency->inDefaultCurrency($eligible * (1 - $discount / $goods), $order));
+        } catch (\DomainException $exception) {
+            Tlog::getInstance()->warning(\sprintf('CreditAccount: order %s earns nothing: %s', $order->getRef(), $exception->getMessage()));
+
+            return CreditAmount::zero();
+        }
     }
 
     /**

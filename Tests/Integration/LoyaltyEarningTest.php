@@ -40,6 +40,7 @@ use Propel\Runtime\ActiveQuery\Criteria;
 use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Domain\Module\Payment\PaymentCartContext;
 use Thelia\Domain\Payment\Enum\OrderPaymentPartState;
+use Thelia\Model\Currency;
 use Thelia\Model\Customer;
 use Thelia\Model\Module;
 use Thelia\Model\ModuleQuery;
@@ -97,6 +98,17 @@ final class LoyaltyEarningTest extends IntegrationTestCase
 
         self::assertSame('4.00', $this->earningOf($order), '5 % of (100 - 20), postage not counted.');
         self::assertSame('4.00', $this->balance->of((int) $order->getCustomerId())->toDecimal());
+    }
+
+    public function testAnOrderInAnotherCurrencyEarnsOnItsAmountInTheDefaultCurrency(): void
+    {
+        $order = $this->order(['200']);
+        $dollar = $this->factory->currency(['code' => 'X'.substr(uniqid(), -2), 'symbol' => '¤', 'rate' => 2 * (float) Currency::getDefaultCurrency()->getRate()]);
+        $order->setCurrencyId($dollar->getId())->setCurrencyRate($dollar->getRate())->save();
+
+        $this->moveTo($order, OrderStatus::CODE_PAID);
+
+        self::assertSame('5.00', $this->earningOf($order), '5 % of 200 at a rate of 2, that is of 100 in the default currency.');
     }
 
     public function testAnOrderDoesNotEarnTwiceWhileTheLoyaltyModuleIsActive(): void

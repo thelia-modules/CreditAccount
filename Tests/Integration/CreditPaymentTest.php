@@ -301,6 +301,39 @@ final class CreditPaymentTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function theCreditIsAppliedInTheCurrencyOfTheCartAndSpentInTheDefaultOne(): void
+    {
+        $this->credit('100');
+        $cart = $this->cartOf($this->customer, $this->provider, '300.000000', $this->currencyAt(2.0));
+        $this->usage->set($cart, CreditAmount::ofDecimal('10'));
+
+        self::assertSame('20.000000', $this->paymentPart()->amountAppliedTo($cart), '10.00 of credit are worth 20.00 at a rate of 2');
+
+        $order = $this->pay($cart);
+
+        $part = $this->partOf($order, $this->creditModule);
+        self::assertSame('20.000000', $part->getAmount(), 'the part is in the currency of the order');
+        self::assertSame('-10.00', CreditAmount::ofDecimal((string) $this->movementOf($part, MovementKind::Spending)?->getAmount())->toDecimal());
+        self::assertSame('90.00', $this->balance->of((int) $this->customer->getId())->toDecimal());
+    }
+
+    #[Test]
+    public function aPartRoundedUpByTheCoreSpendsWhatTheBuyerChoseAndNoMore(): void
+    {
+        $this->credit('10.02');
+        $cart = $this->cartOf($this->customer, $this->provider, '300.000000', $this->currencyAt(0.3));
+        // 10.02 x 0.3 = 3.006, a part of 3.01 once rounded, worth 10.03.
+        $this->usage->set($cart, CreditAmount::ofDecimal('10.02'));
+
+        $order = $this->pay($cart);
+
+        $part = $this->partOf($order, $this->creditModule);
+        self::assertSame(OrderPaymentPartState::SETTLED->value, $part->getState());
+        self::assertSame('3.010000', $part->getAmount());
+        self::assertSame('0.00', $this->balance->of((int) $this->customer->getId())->toDecimal());
+    }
+
+    #[Test]
     public function theCreditIsOfferedToASignedInCustomerHoldingSomeOnly(): void
     {
         $context = $this->getService(PaymentCartContext::class);
@@ -333,6 +366,18 @@ final class CreditPaymentTest extends IntegrationTestCase
     protected function paymentContainer(): ContainerInterface
     {
         return static::getContainer();
+    }
+
+    /**
+     * A currency whose rate is $factor times the rate of the default currency.
+     */
+    private function currencyAt(float $factor): \Thelia\Model\Currency
+    {
+        return $this->paymentFactory()->currency([
+            'code' => 'X'.substr(uniqid(), -2),
+            'symbol' => '¤',
+            'rate' => $factor * (float) \Thelia\Model\Currency::getDefaultCurrency()->getRate(),
+        ]);
     }
 
     private function credit(string $amount): void

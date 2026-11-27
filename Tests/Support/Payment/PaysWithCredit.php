@@ -31,6 +31,7 @@ use Thelia\Model\Cart;
 use Thelia\Model\CartQuery;
 use Thelia\Model\ConsentQuery;
 use Thelia\Model\CountryArea;
+use Thelia\Model\Currency;
 use Thelia\Model\Customer;
 use Thelia\Model\Map\OrderPaymentPartTableMap;
 use Thelia\Model\Module;
@@ -128,7 +129,7 @@ trait PaysWithCredit
      * A cart of the customer holding one product at the given price, free postage, ready to be
      * paid with the given module.
      */
-    private function cartOf(Customer $customer, Module $paymentModule, string $price = '100.000000'): Cart
+    private function cartOf(Customer $customer, Module $paymentModule, string $price = '100.000000', ?Currency $currency = null): Cart
     {
         $factory = $this->paymentFactory();
         $connection = $this->paymentConnection();
@@ -156,7 +157,7 @@ trait PaysWithCredit
         $factory->address($customer, $country);
         $product = $factory->product($factory->category(), $factory->taxRule(), $factory->currency(), ['baseQuantity' => 100]);
 
-        $cart = $factory->cart($customer);
+        $cart = $factory->cart($customer, null === $currency ? [] : ['currency' => $currency]);
         $factory->cartItem($cart, $product, overrides: ['price' => $price, 'promoPrice' => $price]);
 
         $cart
@@ -183,7 +184,8 @@ trait PaysWithCredit
                 (int) $cart->getAddressInvoiceId(),
                 (int) $cart->getDeliveryModuleId(),
                 (int) $cart->getPaymentModuleId(),
-                $this->paymentFactory()->currency(),
+                // The shop places the order in the currency the visitor browses in, the one of the cart.
+                $cart->getCurrency($this->paymentConnection()) ?? $this->paymentFactory()->currency(),
                 $this->paymentFactory()->lang(),
             ),
         )->placedOrder;

@@ -18,6 +18,7 @@ use CreditAccount\CreditAccount;
 use CreditAccount\Ledger\Author;
 use CreditAccount\Ledger\CreditAmount;
 use CreditAccount\Ledger\CreditBalance;
+use CreditAccount\Ledger\CreditCurrency;
 use CreditAccount\Ledger\CreditExpiry;
 use CreditAccount\Ledger\CreditLedger;
 use CreditAccount\Ledger\MovementKind;
@@ -51,13 +52,15 @@ final readonly class CreditPaymentPart
         private CreditCartUsage $usage,
         private CreditExpiry $expiry,
         private PaymentCartContext $paymentCartContext,
+        private CreditCurrency $currency = new CreditCurrency(),
     ) {
     }
 
     /**
-     * What the buyer chose to spend on the cart, as a decimal string: unchanged once the part is settled and the
-     * order not yet paid, which is how the core knows an unpaid order may be presented again. Whether the balance
-     * still covers it is the settlement's to say, not this answer's.
+     * What the buyer chose to spend on the cart, in the currency of the cart (the core splits the total of the
+     * cart in it), as a decimal string: unchanged once the part is settled and the order not yet paid, which is how
+     * the core knows an unpaid order may be presented again. Whether the balance still covers it is the
+     * settlement's to say, not this answer's. A currency without exchange rate takes no credit.
      */
     public function amountAppliedTo(Cart $cart): string
     {
@@ -65,7 +68,11 @@ final readonly class CreditPaymentPart
             return '0';
         }
 
-        return $this->usage->amountOn($cart)->toDecimal();
+        try {
+            return $this->currency->inCartCurrency($this->usage->amountOn($cart), $cart);
+        } catch (\DomainException) {
+            return '0';
+        }
     }
 
     /**
@@ -79,7 +86,7 @@ final readonly class CreditPaymentPart
     }
 
     /**
-     * Spends the amount of the part from the credit of the customer of the order.
+     * Spends the amount of the part, converted from the currency of the order, from the credit of the customer.
      *
      * @throws \CreditAccount\Ledger\InsufficientCreditException the balance no longer covers the part
      */
@@ -95,7 +102,11 @@ final readonly class CreditPaymentPart
 
         $this->ledger->record(
             (int) $customerId,
-            CreditAmount::ofDecimal((string) $part->getAmount())->negated(),
+            $this->currency->creditPaidBy(
+                (string) $part->getAmount(),
+                $order,
+                null === $order->getCartId() ? CreditAmount::zero() : $this->usage->amountOnCartId((int) $order->getCartId()),
+            )->negated(),
             MovementKind::Spending,
             Author::customer(),
             \sprintf('Order %s', $order->getRef()),

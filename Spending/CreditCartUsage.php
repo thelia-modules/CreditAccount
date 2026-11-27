@@ -72,7 +72,12 @@ final readonly class CreditCartUsage
 
     public function amountOn(Cart $cart): CreditAmount
     {
-        $usage = CreditCartUsageQuery::create()->findPk($cart->getId());
+        return $this->amountOnCartId((int) $cart->getId());
+    }
+
+    public function amountOnCartId(int $cartId): CreditAmount
+    {
+        $usage = CreditCartUsageQuery::create()->findPk($cartId);
 
         return null === $usage ? CreditAmount::zero() : CreditAmount::ofDecimal((string) $usage->getAmount());
     }
