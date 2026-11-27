@@ -22,6 +22,7 @@ use CreditAccount\Ledger\CreditLedger;
 use CreditAccount\Ledger\InsufficientCreditException;
 use CreditAccount\Ledger\MovementKind;
 use CreditAccount\Model\CreditAccountQuery;
+use CreditAccount\Model\CreditMovement;
 use CreditAccount\Model\CreditMovementQuery;
 use Thelia\Model\AdminLogQuery;
 use Thelia\Model\Customer;
@@ -84,6 +85,26 @@ final class CreditLedgerTest extends IntegrationTestCase
         self::assertSame('-2.00', CreditAmount::ofDecimal((string) $capped?->getAmount())->toDecimal());
         self::assertNull($nothing);
         self::assertTrue($this->balance->of($customer->getId())->isZero());
+    }
+
+    public function testADebitCappedAtANegativeBalanceWritesNothing(): void
+    {
+        $customer = $this->customer();
+        // A 3.x balance carried over below zero: 3.x never checked a debit.
+        (new CreditMovement())
+            ->setCustomerId($customer->getId())
+            ->setKind(MovementKind::Imported->value)
+            ->setAmount('-4.000000')
+            ->setReason('Balance carried over from CreditAccount 3.x')
+            ->setAuthorType('system')
+            ->setAuthorName('import')
+            ->save();
+
+        $expiration = $this->ledger->record($customer->getId(), CreditAmount::ofDecimal('-5'), MovementKind::Expiration, Author::system(), capAtBalance: true);
+
+        self::assertNull($expiration);
+        self::assertSame('-4.00', $this->balance->of($customer->getId())->toDecimal());
+        self::assertSame(1, CreditMovementQuery::create()->filterByCustomerId($customer->getId())->count());
     }
 
     public function testAMovementWrittenByHandSaysWhy(): void

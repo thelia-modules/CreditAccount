@@ -44,7 +44,7 @@ final readonly class CreditLedger
      * Writes one movement and returns it.
      *
      * A debit larger than the balance is refused, unless $capAtBalance: the debit is then cut to what is
-     * left, and nothing is written when nothing is left (null). A movement tied to an order is written
+     * left, and nothing is written when nothing is left, a negative balance included (null). A movement tied to an order is written
      * once: asked again, the ledger hands back the movement already there. A spending or its refund is written
      * once per payment part instead, so an order paid again with another part spends again.
      *
@@ -126,7 +126,9 @@ final readonly class CreditLedger
                     $balance->toDecimal(),
                     $amount->absolute()->toDecimal(),
                 ));
-                $amount = $balance->negated();
+                // A balance at zero or below (a 3.x balance carried over as it was) leaves nothing to take:
+                // its negation would credit the customer.
+                $amount = $balance->isPositive() ? $balance->negated() : CreditAmount::zero();
             }
 
             if ($amount->isZero()) {
