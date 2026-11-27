@@ -22,7 +22,12 @@ Store credit for the customers of a Thelia 3 shop. Version 4.0 requires Thelia 3
 - When the order is refunded, the core leaves the part `settled`: the module gives the spending back itself, in full, by the same write as a release. A cancellation after the refund credits nothing a second time.
 - The credit spent on an order is deducted from the amount the order earns on (loyalty), like a discount, in proportion of the lines that are not excluded: 100 of goods and 30 paid with credit earn on 70.
 - In Flexy, the payment step offers the credit in the `checkout.payment.parts` hook, and the summary says under its total, in `checkout.summary.bottom`, what the credit pays and what is left to pay once every means paying inside the shop took its part. The total itself does not change.
+- The credit is kept in the default currency, and so is the amount chosen. On a cart in another currency, the part is that amount at the rate of the currency, and what the order earns is converted back the same way.
 - The amount chosen is forgotten when the order is paid; until then it stays on the cart, so an unpaid order can be presented to the payment again.
+
+## Credit account or credit note
+
+A credit note (CreditNote module) belongs to an order and to an accounting document: use it to give back what is owed on an order (a returned item, a price error), when the accounts must show it against that sale. The credit account belongs to no order and to no document: use it for what the customer earns (loyalty) and for commercial gestures, to be spent on a later order. Both modules can be installed together, and both pay their share of an order as a payment part.
 
 ## Installation
 
@@ -111,7 +116,7 @@ php Thelia cache:warmup --env=prod
 
 Then check the result with `php Thelia credit-account:recalculate`, and schedule `credit-account:expire`.
 
-The Smarty loops, the `/creditAccount/use` and `/creditAccount/cancel` routes and the Open API controller of 3.x are gone, as is the Smarty back-office.
+The Smarty loops, the `/creditAccount/use` and `/creditAccount/cancel` routes and the Open API controller of 3.x are gone, as is the Smarty back-office. The classes, routes and events removed from 3.x, with what replaces them, are listed in `CHANGELOG.md`.
 
 ---
 
@@ -136,7 +141,12 @@ Crédit client pour une boutique Thelia 3. La version 4.0 demande Thelia 3.3.
 - Si le crédit ne couvre qu'une partie de la commande, le prestataire choisi doit encaisser le solde restant (`Thelia\Module\BalanceChargingPaymentModuleInterface`), sinon la commande est refusée.
 - À l'annulation de la commande, le cœur rend la part : exactement ce qu'elle a dépensé est recrédité, une seule fois. Au remboursement, le cœur laisse la part réglée : le module restitue lui-même la dépense en entier, par la même écriture ; une annulation ensuite ne recrédite rien.
 - Dans Flexy, l'étape de paiement propose le crédit (point `checkout.payment.parts`) et le récapitulatif affiche sous son total, sans le changer, la part payée en crédit et le reste à payer (point `checkout.summary.bottom`).
+- Le crédit est tenu dans la devise par défaut, comme le montant choisi. Sur un panier dans une autre devise, la part vaut ce montant au taux de la devise, et le gain de la commande est reconverti de la même façon.
 - La part payée en crédit est déduite de la base du gain de fidélité, comme une remise (100 d'articles dont 30 payés en crédit : gain calculé sur 70).
+
+## Compte crédit ou avoir
+
+Un avoir (module CreditNote) appartient à une commande et à un document comptable : il sert à rendre ce qui est dû sur une commande (article retourné, erreur de prix), quand la comptabilité doit le rattacher à cette vente. Le compte crédit n'appartient à aucune commande ni à aucun document : il sert à ce que le client gagne (fidélité) et aux gestes commerciaux, à dépenser sur une commande suivante. Les deux modules peuvent être installés ensemble, et chacun règle sa part d'une commande comme une part de paiement.
 
 ## Configuration
 
@@ -153,4 +163,4 @@ Un mouvement manuel (back-office ou API) demande le droit dédié `module.credit
 
 ## Mise à jour depuis la 3.x
 
-Après `composer update thelia/creditaccount-module`, `php Thelia module:refresh` lance la migration ; supprimez ensuite `var/cache/<env>` et `var/propel/<env>` puis lancez `php Thelia cache:warmup --env=<env>`, sans quoi les modèles Propel de la 3.x restent en place et les nouvelles tables sont introuvables. La migration : l'historique 3.x est copié dans le journal, un mouvement de report comble l'écart éventuel avec le solde affiché, la date d'expiration passe sur les crédits, la grille du module Loyalty est reprise dans la grille de fidélité (si elle est vide ; son mode « tranche unique » devient un pourcentage, crédit ÷ tranche arrondi à deux décimales, si aucun mode n'était choisi ; **désactivez ensuite le module Loyalty** : tant qu'il est actif, il crédite lui-même et le gain de ce module reste suspendu, pour éviter le double gain), et les tables 3.x sont conservées. L'ancien événement `creditAccount.addAccount` reste accepté. Les boucles Smarty, les routes `/creditAccount/use` et `/creditAccount/cancel` et le back-office Smarty ont disparu.
+Après `composer update thelia/creditaccount-module`, `php Thelia module:refresh` lance la migration ; supprimez ensuite `var/cache/<env>` et `var/propel/<env>` puis lancez `php Thelia cache:warmup --env=<env>`, sans quoi les modèles Propel de la 3.x restent en place et les nouvelles tables sont introuvables. La migration : l'historique 3.x est copié dans le journal, un mouvement de report comble l'écart éventuel avec le solde affiché, la date d'expiration passe sur les crédits, la grille du module Loyalty est reprise dans la grille de fidélité (si elle est vide ; son mode « tranche unique » devient un pourcentage, crédit ÷ tranche arrondi à deux décimales, si aucun mode n'était choisi ; **désactivez ensuite le module Loyalty** : tant qu'il est actif, il crédite lui-même et le gain de ce module reste suspendu, pour éviter le double gain), et les tables 3.x sont conservées. L'ancien événement `creditAccount.addAccount` reste accepté. Les boucles Smarty, les routes `/creditAccount/use` et `/creditAccount/cancel` et le back-office Smarty ont disparu. Les classes, routes et événements retirés de la 3.x, avec ce qui les remplace, sont listés dans `CHANGELOG.md`.
