@@ -47,6 +47,19 @@ final readonly class CreditExpiry
 
         $months = (int) CreditAccount::getConfigValue(self::DELAY_IN_MONTHS, '18');
 
-        return $months > 0 ? $writtenAt->modify(\sprintf('+%d months', $months)) : null;
+        return $months > 0 ? $this->addMonthsWithinTheTargetMonth($writtenAt, $months) : null;
+    }
+
+    /**
+     * A credit written on the 31st expires on the last day of a shorter target month, never in the month after it.
+     */
+    private function addMonthsWithinTheTargetMonth(\DateTimeImmutable $writtenAt, int $months): \DateTimeImmutable
+    {
+        $monthIndex = (int) $writtenAt->format('Y') * 12 + (int) $writtenAt->format('n') - 1 + $months;
+        $year = intdiv($monthIndex, 12);
+        $month = $monthIndex % 12 + 1;
+        $daysInTargetMonth = (int) $writtenAt->setDate($year, $month, 1)->format('t');
+
+        return $writtenAt->setDate($year, $month, min((int) $writtenAt->format('j'), $daysInTargetMonth));
     }
 }

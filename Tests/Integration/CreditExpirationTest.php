@@ -236,6 +236,22 @@ final class CreditExpirationTest extends IntegrationTestCase
     /**
      * @return list<array{customerId: int}>
      */
+    public function testACreditWrittenAtTheEndOfAMonthExpiresInItsTargetMonthNotInTheNextOne(): void
+    {
+        CreditAccount::setConfigValue(CreditExpiry::DELAY_IN_MONTHS, '1');
+        self::assertSame(
+            '2027-02-28 10:00:00',
+            (new CreditExpiry())->forACreditWrittenAt(new \DateTimeImmutable('2027-01-31 10:00:00'))?->format('Y-m-d H:i:s'),
+        );
+
+        CreditAccount::setConfigValue(CreditExpiry::DELAY_IN_MONTHS, '18');
+        self::assertSame('2028-02-29', (new CreditExpiry())->forACreditWrittenAt(new \DateTimeImmutable('2026-08-31'))?->format('Y-m-d'));
+        self::assertSame('2028-02-15', (new CreditExpiry())->forACreditWrittenAt(new \DateTimeImmutable('2026-08-15'))?->format('Y-m-d'));
+
+        CreditAccount::setConfigValue(CreditExpiry::DELAY_IN_MONTHS, '13');
+        self::assertSame('2028-01-31', (new CreditExpiry())->forACreditWrittenAt(new \DateTimeImmutable('2026-12-31'))?->format('Y-m-d'));
+    }
+
     private function gaps(): array
     {
         return (new BalanceAudit())->gaps(\Propel\Runtime\Propel::getWriteConnection('TheliaMain'));
