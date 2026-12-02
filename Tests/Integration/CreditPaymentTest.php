@@ -334,6 +334,27 @@ final class CreditPaymentTest extends IntegrationTestCase
     }
 
     #[Test]
+    public function aChoiceLoweredAfterTheOrderWasPlacedDoesNotLowerWhatThePartSpends(): void
+    {
+        $this->credit('100');
+        $cart = $this->cartOf($this->customer, $this->provider, '300.000000');
+        $this->usage->set($cart, CreditAmount::ofDecimal('50'));
+
+        // Another request of the same customer changes the choice between the placement and the settlement.
+        $usage = $this->usage;
+        $this->listen(TheliaEvents::MODULE_PAY, static function () use ($usage, $cart): void {
+            $usage->set($cart, CreditAmount::ofDecimal('0.01'));
+        });
+
+        $order = $this->pay($cart);
+
+        $part = $this->partOf($order, $this->creditModule);
+        self::assertSame(OrderPaymentPartState::SETTLED->value, $part->getState());
+        self::assertSame('50.000000', $part->getAmount());
+        self::assertSame('50.00', $this->balance->of((int) $this->customer->getId())->toDecimal(), 'a settled part of 50 spends 50 of credit');
+    }
+
+    #[Test]
     public function theCreditIsOfferedToASignedInCustomerHoldingSomeOnly(): void
     {
         $context = $this->getService(PaymentCartContext::class);

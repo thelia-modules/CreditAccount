@@ -53,8 +53,10 @@ final readonly class CreditCurrency
     }
 
     /**
-     * The credit a payment part of the order spends. The core rounds the part to the cent of the order currency:
-     * converted back, it may land a cent above what the buyer chose, which is then what is spent, never more.
+     * The credit a payment part of the order spends: the amount of the part, converted back. The core rounds the
+     * part to the cent of the order currency, so converted back it may land a cent above what the buyer chose: when
+     * the part is that choice, what was chosen is spent, never more. A choice changed after the order was placed
+     * is not the part any more and changes nothing to what the part spends.
      *
      * @param CreditAmount $chosen what the buyer chose to spend on the cart of the order, zero when it is gone
      */
@@ -62,7 +64,13 @@ final readonly class CreditCurrency
     {
         $credit = CreditAmount::ofFloat($this->inDefaultCurrency((float) $partAmount, $order));
 
-        return $chosen->isPositive() ? CreditAmount::min($credit, $chosen) : $credit;
+        if (!$chosen->isPositive()) {
+            return $credit;
+        }
+
+        $chosenInOrderCurrency = CreditAmount::ofFloat($chosen->toFloat() * $this->factor((int) $order->getCurrencyId(), (float) $order->getCurrencyRate()));
+
+        return $chosenInOrderCurrency->equals(CreditAmount::ofFloat((float) $partAmount)) ? CreditAmount::min($credit, $chosen) : $credit;
     }
 
     private function factor(int $currencyId, float $rate): float
