@@ -17,6 +17,7 @@ namespace CreditAccount\Front;
 use CreditAccount\CreditAccount;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Thelia\Domain\Customer\Service\CustomerGroupPaymentPolicy;
 use Thelia\Domain\Payment\DTO\InstantShare;
 use Thelia\Domain\Payment\OrderPaymentSplitter;
 use Thelia\Log\Tlog;
@@ -31,7 +32,8 @@ use Thelia\Module\InstantPaymentModuleInterface;
  *
  * The parts are split as the core splits them when the order is placed (OrderPaymentSplitter: in the order of the
  * modules, each part capped at what is still due), with no provider behind them: what is left is what the buyer
- * pays with the means chosen next, whichever it is. The summary is drawn before that means is chosen.
+ * pays with the means chosen next, whichever it is. The summary is drawn before that means is chosen. A module the
+ * group of the customer may not pay with takes no part, as the core leaves it out when it composes the order.
  */
 final readonly class CheckoutSummaryParts
 {
@@ -39,6 +41,7 @@ final readonly class CheckoutSummaryParts
         #[Autowire(service: 'service_container')]
         private ContainerInterface $container,
         private OrderPaymentSplitter $splitter = new OrderPaymentSplitter(),
+        private ?CustomerGroupPaymentPolicy $customerGroupPaymentPolicy = null,
     ) {
     }
 
@@ -48,8 +51,13 @@ final readonly class CheckoutSummaryParts
     public function of(Cart $cart, string $total): ?array
     {
         $shares = [];
+        $customerGroupPaymentPolicy = $this->customerGroupPaymentPolicy();
 
         foreach (ModuleQuery::create()->filterByActivate(BaseModule::IS_ACTIVATED)->filterByType(BaseModule::PAYMENT_MODULE_TYPE)->orderByPosition()->find() as $module) {
+            if (!$customerGroupPaymentPolicy->isAllowedForCart((int) $module->getId(), $cart)) {
+                continue;
+            }
+
             try {
                 $instance = $module->getPaymentModuleInstance($this->container);
                 $applied = $instance instanceof InstantPaymentModuleInterface ? trim($instance->getAmountAppliedToCart($cart)) : '0';
@@ -74,5 +82,20 @@ final readonly class CheckoutSummaryParts
         }
 
         return null;
+    }
+
+    private function customerGroupPaymentPolicy(): CustomerGroupPaymentPolicy
+    {
+        if ($this->customerGroupPaymentPolicy instanceof CustomerGroupPaymentPolicy) {
+            return $this->customerGroupPaymentPolicy;
+        }
+
+        $customerGroupPaymentPolicy = $this->container->get(CustomerGroupPaymentPolicy::class);
+
+        if (!$customerGroupPaymentPolicy instanceof CustomerGroupPaymentPolicy) {
+            throw new \LogicException('The payment policy of the customer groups is not available.');
+        }
+
+        return $customerGroupPaymentPolicy;
     }
 }

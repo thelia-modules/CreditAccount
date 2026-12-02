@@ -39,6 +39,7 @@ use Symfony\UX\LiveComponent\LiveResponder;
 use Thelia\Core\HttpFoundation\Session\Session;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Domain\Cart\CartFacade;
+use Thelia\Domain\Customer\Service\CustomerGroupPaymentPolicy;
 use Thelia\Model\Cart;
 use Thelia\Model\Currency;
 use Thelia\Model\Customer;
@@ -86,6 +87,7 @@ final class CheckoutCreditBlockTest extends IntegrationTestCase
     {
         $this->session()?->clearCustomerUser();
         $this->uninstallThePaymentModules();
+        $this->getService(CustomerGroupPaymentPolicy::class)->reset();
 
         parent::tearDown();
     }
@@ -333,6 +335,20 @@ final class CheckoutCreditBlockTest extends IntegrationTestCase
         $this->usage()->set($cart, CreditAmount::ofDecimal('20'));
         $this->session()->clearCustomerUser();
         self::assertSame('', $this->summaryHook()->render('checkout.summary.bottom', $parameters), 'a visitor');
+    }
+
+    #[Test]
+    public function theSummaryAnnouncesNoCreditPartWhenTheGroupOfTheBuyerMayNotPayWithTheCredit(): void
+    {
+        $factory = $this->paymentFactory();
+        $group = $factory->customerGroup(paymentModuleIds: [(int) $this->provider->getId()]);
+        $customer = $factory->customer($factory->customerTitle(), ['customerGroup' => $group]);
+        $this->credit($customer, '50');
+        $cart = $this->signInWithCart(customer: $customer);
+        $this->usage()->set($cart, CreditAmount::ofDecimal('20'));
+        $this->getService(CustomerGroupPaymentPolicy::class)->reset();
+
+        self::assertSame('', $this->summaryHook()->render('checkout.summary.bottom', ['summary' => ['total_taxed_price' => '100.00']]), 'the core takes no credit part for this group, so the summary announces none');
     }
 
     protected function paymentFactory(): FixtureFactory
