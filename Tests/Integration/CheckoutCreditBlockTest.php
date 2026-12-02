@@ -40,6 +40,7 @@ use Thelia\Core\HttpFoundation\Session\Session;
 use Thelia\Core\Security\SecurityContext;
 use Thelia\Domain\Cart\CartFacade;
 use Thelia\Domain\Customer\Service\CustomerGroupPaymentPolicy;
+use Thelia\Domain\Payment\OrderPaymentSplitter;
 use Thelia\Model\Cart;
 use Thelia\Model\Currency;
 use Thelia\Model\Customer;
@@ -433,7 +434,7 @@ final class CheckoutCreditBlockTest extends IntegrationTestCase
             $this->getService(SecurityContext::class),
             $this->getService(RequestStack::class),
             $this->getService(CartFacade::class),
-            new CheckoutSummaryParts(static::getContainer()),
+            new CheckoutSummaryParts(static::getContainer(), new OrderPaymentSplitter(), $this->getService(CustomerGroupPaymentPolicy::class)),
             $this->getService(TranslatorInterface::class),
             $this->money(),
         );

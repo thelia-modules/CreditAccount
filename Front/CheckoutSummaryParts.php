@@ -41,6 +41,7 @@ final readonly class CheckoutSummaryParts
         #[Autowire(service: 'service_container')]
         private ContainerInterface $container,
         private OrderPaymentSplitter $splitter = new OrderPaymentSplitter(),
+        // Autowired from Thelia 3.4.0. An older core has no payment policy for the groups and leaves no module out.
         private ?CustomerGroupPaymentPolicy $customerGroupPaymentPolicy = null,
     ) {
     }
@@ -51,10 +52,9 @@ final readonly class CheckoutSummaryParts
     public function of(Cart $cart, string $total): ?array
     {
         $shares = [];
-        $customerGroupPaymentPolicy = $this->customerGroupPaymentPolicy();
 
         foreach (ModuleQuery::create()->filterByActivate(BaseModule::IS_ACTIVATED)->filterByType(BaseModule::PAYMENT_MODULE_TYPE)->orderByPosition()->find() as $module) {
-            if (!$customerGroupPaymentPolicy->isAllowedForCart((int) $module->getId(), $cart)) {
+            if (false === $this->customerGroupPaymentPolicy?->isAllowedForCart((int) $module->getId(), $cart)) {
                 continue;
             }
 
@@ -82,20 +82,5 @@ final readonly class CheckoutSummaryParts
         }
 
         return null;
-    }
-
-    private function customerGroupPaymentPolicy(): CustomerGroupPaymentPolicy
-    {
-        if ($this->customerGroupPaymentPolicy instanceof CustomerGroupPaymentPolicy) {
-            return $this->customerGroupPaymentPolicy;
-        }
-
-        $customerGroupPaymentPolicy = $this->container->get(CustomerGroupPaymentPolicy::class);
-
-        if (!$customerGroupPaymentPolicy instanceof CustomerGroupPaymentPolicy) {
-            throw new \LogicException('The payment policy of the customer groups is not available.');
-        }
-
-        return $customerGroupPaymentPolicy;
     }
 }
