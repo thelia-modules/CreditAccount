@@ -65,4 +65,13 @@ final class CreditAmountTest extends TestCase
 
         CreditAmount::ofDecimal('12,50');
     }
+
+    public function testRoundsAFloatToTheCentLikeTheCoreWhateverThePhpVersion(): void
+    {
+        // 0.7 kg at 0.75 is 0.52499999… as a float: PHP 8.4 dropped the pre-rounding of round(), and
+        // the core brings the amount back to the six stored decimals first, so the order charged 0.53.
+        self::assertSame('0.53', CreditAmount::ofFloat(0.7 * 0.75)->toDecimal());
+        self::assertSame('-0.53', CreditAmount::ofFloat(-0.7 * 0.75)->toDecimal());
+        self::assertSame('19.99', CreditAmount::ofFloat(19.99)->toDecimal());
+    }
 }

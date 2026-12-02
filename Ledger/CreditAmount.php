@@ -56,7 +56,9 @@ final readonly class CreditAmount
     }
 
     /**
-     * For the amounts the core hands out as floats (cart totals, order totals).
+     * For the amounts the core hands out as floats (cart totals, order totals), rounded to the cent as the core
+     * rounds money: back to the six decimals a price is stored with first, so that 0.7 kg at 0.75 (0.52499999… as a
+     * float) is 0.53 on every PHP version, where a plain round() gives 0.52 from PHP 8.4.
      */
     public static function ofFloat(float $amount): self
     {
@@ -64,7 +66,7 @@ final readonly class CreditAmount
             throw new \InvalidArgumentException('An amount must be finite.');
         }
 
-        return new self((int) round($amount * 100));
+        return new self((int) round(round(round($amount, 6), 2) * 100));
     }
 
     public function plus(self $other): self
